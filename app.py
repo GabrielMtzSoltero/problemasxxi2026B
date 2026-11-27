@@ -1,4 +1,5 @@
 import os
+import re
 import random
 import psycopg2
 from psycopg2.extras import RealDictCursor
@@ -7,7 +8,6 @@ from flask import Flask, render_template, request, redirect, url_for, flash
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'clave_local_de_prueba')
 
-# Render entrega la URL completa en DATABASE_URL
 DATABASE_URL = os.environ.get('DATABASE_URL')
 
 def get_db_connection():
@@ -23,7 +23,7 @@ def init_db():
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS logros (
                 id SERIAL PRIMARY KEY,
-                codigo VARCHAR(50) NOT NULL,
+                codigo VARCHAR(9) NOT NULL,
                 nombre VARCHAR(100) DEFAULT 'Anónimo',
                 logro TEXT NOT NULL,
                 fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -35,7 +35,6 @@ def init_db():
     except Exception as e:
         print(f"Error al inicializar la base de datos: {e}")
 
-# Inicializamos la tabla al arrancar la app
 init_db()
 
 @app.route('/', methods=['GET', 'POST'])
@@ -47,6 +46,11 @@ def index():
 
         if not codigo or not logro:
             flash('El código de estudiante y el logro son obligatorios.', 'error')
+            return redirect(url_for('index'))
+
+        # Validación estricta: exactamente 9 dígitos numéricos
+        if not re.fullmatch(r'\d{9}', codigo):
+            flash('El código de estudiante debe tener exactamente 9 dígitos numéricos.', 'error')
             return redirect(url_for('index'))
 
         if not nombre:
@@ -76,9 +80,7 @@ def muro():
 
     try:
         conn = get_db_connection()
-        # RealDictCursor permite acceder a las columnas por nombre en Jinja (item.nombre, item.logro)
         cursor = conn.cursor(cursor_factory=RealDictCursor)
-        # En PostgreSQL la función aleatoria es RANDOM()
         cursor.execute("SELECT id, codigo, nombre, logro FROM logros ORDER BY RANDOM() LIMIT 20")
         registros = cursor.fetchall()
         cursor.close()
