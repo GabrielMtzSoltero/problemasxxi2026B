@@ -37,18 +37,16 @@
         .btn-volver { background-color: #333; color: white; }
         .btn-mezclar { background-color: #ff9800; color: #121212; }
 
-        /* Contenedor tipo Bento Grid */
         .muro-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            grid-auto-rows: 180px; /* Un poco más alto para dar buen espacio al texto */
+            grid-auto-rows: 180px;
             grid-auto-flow: dense;
             gap: 16px;
             max-width: 1200px;
             margin: 0 auto;
         }
 
-        /* Estilos base del banner */
         .banner {
             border-radius: 12px;
             padding: 18px;
@@ -63,7 +61,6 @@
             transform: translateY(-4px);
         }
 
-        /* Variaciones de tamaño */
         .tam-normal { grid-column: span 1; grid-row: span 1; }
         .tam-ancho  { grid-column: span 2; grid-row: span 1; }
         .tam-alto   { grid-column: span 1; grid-row: span 2; }
@@ -73,17 +70,15 @@
             .tam-ancho, .tam-grande { grid-column: span 1; }
         }
 
-        /* Paleta de colores */
         .color-1 { background: linear-gradient(135deg, #1e3c72, #2a5298); }
         .color-2 { background: linear-gradient(135deg, #11998e, #38ef7d); color: #0b2e13; }
         .color-3 { background: linear-gradient(135deg, #8e2de2, #4a00e0); }
         .color-4 { background: linear-gradient(135deg, #f12711, #f5af19); color: #2b0900; }
         .color-5 { background: linear-gradient(135deg, #232526, #414345); border: 1px solid #555; }
 
-        /* Contenedor flexible que mide el espacio exacto disponible para el texto */
         .texto-contenedor {
             flex: 1;
-            min-height: 0; /* Crítico para que flexbox permita medir desbordes */
+            min-height: 0;
             display: flex;
             align-items: center;
             overflow: hidden;
@@ -94,13 +89,15 @@
             margin: 0;
             line-height: 1.25;
             font-weight: 600;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
             width: 100%;
+            /* Evita partir palabras a la mitad */
+            word-break: normal;
+            overflow-wrap: normal;
+            hyphens: none;
         }
 
         .autor {
-            flex-shrink: 0; /* Evita que el pie del autor se aplaste */
+            flex-shrink: 0;
             font-size: 0.85em;
             opacity: 0.85;
             border-top: 1px solid rgba(255,255,255,0.2);
@@ -132,6 +129,7 @@
                     </div>
                     <div class="autor">
                         <strong>{{ item.nombre }}</strong>
+                        <span>#{{ item.codigo }}</span>
                     </div>
                 </div>
             {% endfor %}
@@ -148,25 +146,24 @@
                 const texto = contenedor.querySelector('.logro-texto');
                 if (!texto) return;
 
-                // Rango de tamaños en píxeles (mínimo 12px, máximo 64px)
-                let min = 12;
+                let min = 10;
                 let max = 64;
                 let mejorTamano = min;
 
-                // Búsqueda binaria para encontrar el tamaño más grande que no desborda
                 while (min <= max) {
                     const medio = Math.floor((min + max) / 2);
                     texto.style.fontSize = medio + 'px';
 
-                    // Comprueba si el texto cabe tanto a lo alto como a lo ancho
-                    const cabeAlto = contenedor.scrollHeight <= contenedor.clientHeight;
-                    const cabeAncho = contenedor.scrollWidth <= contenedor.clientWidth;
+                    // Medimos tanto el contenedor como el párrafo mismo para detectar
+                    // si una palabra larga empujó el ancho hacia afuera
+                    const cabeAlto = texto.scrollHeight <= contenedor.clientHeight;
+                    const cabeAncho = texto.scrollWidth <= contenedor.clientWidth;
 
                     if (cabeAlto && cabeAncho) {
                         mejorTamano = medio;
-                        min = medio + 1; // Probamos uno más grande
+                        min = medio + 1;
                     } else {
-                        max = medio - 1; // Se pasó, reducimos
+                        max = medio - 1;
                     }
                 }
 
@@ -174,7 +171,8 @@
             });
         }
 
-        // Ejecutar al cargar la página y cada vez que se cambie el tamaño de la ventana
+        // Ejecutar inmediatamente y al terminar de cargar fuentes/ventana
+        ajustarTextos();
         window.addEventListener('load', ajustarTextos);
         window.addEventListener('resize', ajustarTextos);
     </script>
