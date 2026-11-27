@@ -41,7 +41,7 @@
         .muro-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            grid-auto-rows: 160px;
+            grid-auto-rows: 180px; /* Un poco más alto para dar buen espacio al texto */
             grid-auto-flow: dense;
             gap: 16px;
             max-width: 1200px;
@@ -51,7 +51,7 @@
         /* Estilos base del banner */
         .banner {
             border-radius: 12px;
-            padding: 20px;
+            padding: 18px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -69,30 +69,38 @@
         .tam-alto   { grid-column: span 1; grid-row: span 2; }
         .tam-grande { grid-column: span 2; grid-row: span 2; }
 
-        /* En pantallas móviles forzamos 1 columna para evitar desbordes */
         @media (max-width: 600px) {
             .tam-ancho, .tam-grande { grid-column: span 1; }
         }
 
-        /* Paleta de colores para los banners */
+        /* Paleta de colores */
         .color-1 { background: linear-gradient(135deg, #1e3c72, #2a5298); }
         .color-2 { background: linear-gradient(135deg, #11998e, #38ef7d); color: #0b2e13; }
         .color-3 { background: linear-gradient(135deg, #8e2de2, #4a00e0); }
         .color-4 { background: linear-gradient(135deg, #f12711, #f5af19); color: #2b0900; }
         .color-5 { background: linear-gradient(135deg, #232526, #414345); border: 1px solid #555; }
 
+        /* Contenedor flexible que mide el espacio exacto disponible para el texto */
+        .texto-contenedor {
+            flex: 1;
+            min-height: 0; /* Crítico para que flexbox permita medir desbordes */
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
         .logro-texto {
-            font-size: 4.05em;
-            line-height: 1.4;
             margin: 0;
-            overflow-y: auto;
+            line-height: 1.25;
+            font-weight: 600;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            width: 100%;
         }
-        .tam-grande .logro-texto {
-            font-size: 1.35em;
-            font-weight: 500;
-        }
+
         .autor {
-            margin-top: 12px;
+            flex-shrink: 0; /* Evita que el pie del autor se aplaste */
             font-size: 0.85em;
             opacity: 0.85;
             border-top: 1px solid rgba(255,255,255,0.2);
@@ -119,7 +127,9 @@
         <div class="muro-grid">
             {% for item in logros %}
                 <div class="banner {{ item.clase_tamano }} {{ item.clase_color }}">
-                    <p class="logro-texto">"{{ item.logro }}"</p>
+                    <div class="texto-contenedor">
+                        <p class="logro-texto">"{{ item.logro }}"</p>
+                    </div>
                     <div class="autor">
                         <strong>{{ item.nombre }}</strong>
                     </div>
@@ -129,6 +139,45 @@
     {% else %}
         <p style="text-align: center; color: #aaa;">Aún no hay logros registrados en la base de datos.</p>
     {% endif %}
+
+    <script>
+        function ajustarTextos() {
+            const contenedores = document.querySelectorAll('.texto-contenedor');
+
+            contenedores.forEach(contenedor => {
+                const texto = contenedor.querySelector('.logro-texto');
+                if (!texto) return;
+
+                // Rango de tamaños en píxeles (mínimo 12px, máximo 64px)
+                let min = 12;
+                let max = 64;
+                let mejorTamano = min;
+
+                // Búsqueda binaria para encontrar el tamaño más grande que no desborda
+                while (min <= max) {
+                    const medio = Math.floor((min + max) / 2);
+                    texto.style.fontSize = medio + 'px';
+
+                    // Comprueba si el texto cabe tanto a lo alto como a lo ancho
+                    const cabeAlto = contenedor.scrollHeight <= contenedor.clientHeight;
+                    const cabeAncho = contenedor.scrollWidth <= contenedor.clientWidth;
+
+                    if (cabeAlto && cabeAncho) {
+                        mejorTamano = medio;
+                        min = medio + 1; // Probamos uno más grande
+                    } else {
+                        max = medio - 1; // Se pasó, reducimos
+                    }
+                }
+
+                texto.style.fontSize = mejorTamano + 'px';
+            });
+        }
+
+        // Ejecutar al cargar la página y cada vez que se cambie el tamaño de la ventana
+        window.addEventListener('load', ajustarTextos);
+        window.addEventListener('resize', ajustarTextos);
+    </script>
 
 </body>
 </html>
