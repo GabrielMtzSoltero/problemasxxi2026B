@@ -1,0 +1,10 @@
+CREATE DATABASE IF NOT EXISTS logros_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE logros_db;
+
+CREATE TABLE IF NOT EXISTS logros (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    codigo VARCHAR(50) NOT NULL,
+    nombre VARCHAR(100) DEFAULT 'Anónimo',
+    logro TEXT NOT NULL,
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
