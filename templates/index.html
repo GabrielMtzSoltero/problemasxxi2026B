@@ -53,8 +53,17 @@
             cursor: pointer;
             font-size: 16px;
             width: 100%;
+            transition: background-color 0.2s;
         }
-        button:hover { background-color: #004494; }
+        button:hover:not(:disabled) {
+            background-color: #004494;
+        }
+        /* Estilo visual cuando el botón está bloqueado */
+        button:disabled {
+            background-color: #8ab4f8;
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
         .alerta { padding: 10px; border-radius: 4px; margin-bottom: 15px; }
         .error { background-color: #f8d7da; color: #721c24; }
         .exito { background-color: #d4edda; color: #155724; }
@@ -77,7 +86,7 @@
             {% endif %}
         {% endwith %}
 
-        <form method="POST" action="/">
+        <form id="form-logro" method="POST" action="/">
             <div class="form-group">
                 <label for="codigo">Código de Estudiante *</label>
                 <input type="text" id="codigo" name="codigo" placeholder="Ej. 218493021" required>
@@ -93,9 +102,32 @@
                 <textarea id="logro" name="logro" rows="4" placeholder="Escribe aquí tu logro..." required></textarea>
             </div>
 
-            <button type="submit">Guardar en MySQL</button>
+            <button type="submit" id="btn-guardar">Guardar Logro</button>
         </form>
     </div>
+
+    <script>
+        const form = document.getElementById('form-logro');
+        const btnGuardar = document.getElementById('btn-guardar');
+
+        form.addEventListener('submit', function(e) {
+            // Si ya se estaba enviando, cancelamos cualquier clic extra
+            if (btnGuardar.disabled) {
+                e.preventDefault();
+                return;
+            }
+
+            // Bloqueamos el botón y cambiamos el texto mientras el servidor responde
+            btnGuardar.disabled = true;
+            btnGuardar.textContent = 'Guardando en el servidor...';
+        });
+
+        // Asegura que el botón vuelva a activarse si el usuario usa el botón "Atrás" del navegador
+        window.addEventListener('pageshow', function() {
+            btnGuardar.disabled = false;
+            btnGuardar.textContent = 'Guardar Logro';
+        });
+    </script>
 
 </body>
 </html>
