@@ -4,6 +4,7 @@ import random
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from filtro import contiene_groserias
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'clave_local_de_prueba')
@@ -70,6 +71,10 @@ def index():
 
         if not re.fullmatch(r'\d{9}', codigo):
             flash('El código de estudiante debe tener exactamente 9 dígitos numéricos.', 'error')
+            return redirect(url_for('index'))
+        
+        if contiene_groserias(nombre) or contiene_groserias(logro):
+            flash('Tu mensaje o nombre contiene lenguaje inapropiado. Por favor, modifícalo.', 'error')
             return redirect(url_for('index'))
 
         if not nombre:
