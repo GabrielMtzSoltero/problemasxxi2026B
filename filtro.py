@@ -10,7 +10,7 @@ PALABRAS_PROHIBIDAS = [
     'vergaso', 'vergazo', 'joto', 'jotos', 'marica', 'maricon',
     'panocha', 'vagina', 'pitote', 'pito', 'mierda', 'caca',
     'zorra', 'perra', 'bastardo', 'imbecil', 'idiota', 'estupido',
-    'naco', 'naca', 'ano', 'nalgas', 'cojer', 'coger', 'follar'
+    'naco', 'naca', 'ano', 'nalgas', 'cojer', 'coger', 'follar','ctm','alv','hdtpm'
 ]
 
 # Mapa de números y símbolos que la gente usa para disfrazar letras
