@@ -16,10 +16,27 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            max-width: 1200px;
-            margin: 0 auto 30px auto;
+            max-width: 1400px;
+            margin: 0 auto 25px auto;
             flex-wrap: wrap;
             gap: 15px;
+        }
+        .titulo-grupo {
+            display: flex;
+            align-items: baseline;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .titulo-grupo h1 {
+            margin: 0;
+        }
+        .contador-badge {
+            font-size: 0.85em;
+            background-color: #252525;
+            color: #bbb;
+            padding: 5px 12px;
+            border-radius: 20px;
+            border: 1px solid #333;
         }
         .acciones {
             display: flex;
@@ -36,15 +53,69 @@
         }
         .btn-volver { background-color: #333; color: white; }
         .btn-mezclar { background-color: #ff9800; color: #121212; }
+        .btn-mezclar:hover { background-color: #e68900; }
 
+        /* Estructura principal: Logo vertical a la izquierda + Muro a la derecha */
+        .contenedor-muro {
+            display: flex;
+            align-items: flex-start;
+            gap: 24px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Espacio dedicado para el logo con proporciones verticales */
+        .logo-vertical-box {
+            flex: 0 0 180px; /* Ancho de la columna lateral */
+            position: sticky;
+            top: 20px;
+            background-color: #1a1a1a;
+            border: 1px solid #2c2c2c;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .logo-vertical-box img {
+            width: 100%;
+            max-height: 75vh; /* Permite que luzca alto sin salirse de la pantalla */
+            object-fit: contain;
+            display: block;
+        }
+
+        /* Adaptación en tablets/celulares */
+        @media (max-width: 850px) {
+            .contenedor-muro {
+                flex-direction: column;
+                align-items: center;
+            }
+            .logo-vertical-box {
+                position: static;
+                flex: none;
+                width: 100%;
+                max-width: 220px;
+                padding: 12px;
+            }
+            .logo-vertical-box img {
+                max-height: 180px;
+            }
+        }
+
+        /* Contenedor tipo Bento Grid */
         .muro-grid {
+            flex: 1;
+            width: 100%;
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
             grid-auto-rows: 180px;
             grid-auto-flow: dense;
             gap: 16px;
-            max-width: 1200px;
-            margin: 0 auto;
+            transition: opacity 0.35s ease;
+        }
+        .muro-grid.cargando {
+            opacity: 0.35;
         }
 
         .banner {
@@ -90,7 +161,6 @@
             line-height: 1.25;
             font-weight: 600;
             width: 100%;
-            /* Evita partir palabras a la mitad */
             word-break: normal;
             overflow-wrap: normal;
             hyphens: none;
@@ -113,31 +183,49 @@
 <body>
 
     <header>
-        <h1>Muro de Logros Estudiantiles</h1>
+        <div class="titulo-grupo">
+            <h1>Muro de Logros Estudiantiles</h1>
+            <span class="contador-badge">Siguiente rotación en <strong id="segundos">60</strong>s</span>
+        </div>
         <div class="acciones">
-            <a href="{{ url_for('muro') }}" class="btn btn-mezclar">↻ Cargar otros aleatorios</a>
+            <button type="button" id="btn-mezclar" class="btn btn-mezclar">↻ Mezclar ahora</button>
             <a href="{{ url_for('index') }}" class="btn btn-volver">+ Registrar Logro</a>
         </div>
     </header>
 
-    {% if logros %}
-        <div class="muro-grid">
-            {% for item in logros %}
-                <div class="banner {{ item.clase_tamano }} {{ item.clase_color }}">
-                    <div class="texto-contenedor">
-                        <p class="logro-texto">"{{ item.logro }}"</p>
+    <div class="contenedor-muro">
+        <!-- Espacio para el Logo Vertical -->
+        <aside class="logo-vertical-box">
+            <img src="{{ url_for('static', filename='logo_vertical.png') }}" alt="Logo Institucional">
+        </aside>
+
+        <!-- Grid de Banners -->
+        <main id="muro-grid" class="muro-grid">
+            {% if logros %}
+                {% for item in logros %}
+                    <div class="banner {{ item.clase_tamano }} {{ item.clase_color }}">
+                        <div class="texto-contenedor">
+                            <p class="logro-texto">"{{ item.logro }}"</p>
+                        </div>
+                        <div class="autor">
+                            <strong>{{ item.nombre }}</strong>
+                            <span>#{{ item.codigo }}</span>
+                        </div>
                     </div>
-                    <div class="autor">
-                        <strong>{{ item.nombre }}</strong>
-                    </div>
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <p style="text-align: center; color: #aaa;">Aún no hay logros registrados en la base de datos.</p>
-    {% endif %}
+                {% endfor %}
+            {% else %}
+                <p style="color: #aaa;">Aún no hay logros registrados en la base de datos.</p>
+            {% endif %}
+        </main>
+    </div>
 
     <script>
+        const grid = document.getElementById('muro-grid');
+        const spanSegundos = document.getElementById('segundos');
+        const btnMezclar = document.getElementById('btn-mezclar');
+        let tiempoRestante = 60;
+
+        // 1. Función que ajusta el tamaño de letra sin cortar palabras
         function ajustarTextos() {
             const contenedores = document.querySelectorAll('.texto-contenedor');
 
@@ -153,8 +241,6 @@
                     const medio = Math.floor((min + max) / 2);
                     texto.style.fontSize = medio + 'px';
 
-                    // Medimos tanto el contenedor como el párrafo mismo para detectar
-                    // si una palabra larga empujó el ancho hacia afuera
                     const cabeAlto = texto.scrollHeight <= contenedor.clientHeight;
                     const cabeAncho = texto.scrollWidth <= contenedor.clientWidth;
 
@@ -170,7 +256,58 @@
             });
         }
 
-        // Ejecutar inmediatamente y al terminar de cargar fuentes/ventana
+        // Escapa caracteres HTML para evitar inyección de código en logros
+        function escaparHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // 2. Función que consulta /api/logros y reemplaza los banners suavemente
+        async function actualizarMuro() {
+            grid.classList.add('cargando');
+            try {
+                const respuesta = await fetch('/api/logros');
+                const data = await respuesta.json();
+
+                if (data.ok && data.logros.length > 0) {
+                    grid.innerHTML = data.logros.map(item => `
+                        <div class="banner ${item.clase_tamano} ${item.clase_color}">
+                            <div class="texto-contenedor">
+                                <p class="logro-texto">"${escaparHTML(item.logro)}"</p>
+                            </div>
+                            <div class="autor">
+                                <strong>${escaparHTML(item.nombre)}</strong>
+                                <span>#${escaparHTML(item.codigo)}</span>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    ajustarTextos();
+                }
+            } catch (error) {
+                console.error('Error al actualizar el muro:', error);
+            } finally {
+                grid.classList.remove('cargando');
+                tiempoRestante = 60;
+                spanSegundos.textContent = tiempoRestante;
+            }
+        }
+
+        // 3. Cuenta regresiva cada 1 segundo (60 segundos = 1 minuto)
+        setInterval(() => {
+            tiempoRestante--;
+            if (tiempoRestante <= 0) {
+                actualizarMuro();
+            } else {
+                spanSegundos.textContent = tiempoRestante;
+            }
+        }, 1000);
+
+        // Botón manual para mezclar sin esperar el minuto
+        btnMezclar.addEventListener('click', actualizarMuro);
+
+        // Ajuste inicial y al redimensionar pantalla
         ajustarTextos();
         window.addEventListener('load', ajustarTextos);
         window.addEventListener('resize', ajustarTextos);

@@ -3,7 +3,7 @@ import re
 import random
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from flask import Flask, render_template, request, redirect, url_for, flash
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'clave_local_de_prueba')
@@ -14,7 +14,6 @@ def get_db_connection():
     return psycopg2.connect(DATABASE_URL)
 
 def init_db():
-    """Crea la tabla automáticamente en PostgreSQL si aún no existe."""
     if not DATABASE_URL:
         return
     try:
@@ -37,6 +36,27 @@ def init_db():
 
 init_db()
 
+def obtener_logros_aleatorios(limite=20):
+    """Consulta la base de datos y asigna estilos aleatorios a cada registro."""
+    logros_aleatorios = []
+    tamanos = ['tam-normal', 'tam-ancho', 'tam-alto', 'tam-grande']
+    colores = ['color-1', 'color-2', 'color-3', 'color-4', 'color-5']
+
+    conn = get_db_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    cursor.execute("SELECT id, codigo, nombre, logro FROM logros ORDER BY RANDOM() LIMIT %s", (limite,))
+    registros = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    for reg in registros:
+        item = dict(reg)
+        item['clase_tamano'] = random.choice(tamanos)
+        item['clase_color'] = random.choice(colores)
+        logros_aleatorios.append(item)
+
+    return logros_aleatorios
+
 @app.route('/', methods=['GET', 'POST'])
 def index():
     if request.method == 'POST':
@@ -48,7 +68,6 @@ def index():
             flash('El código de estudiante y el logro son obligatorios.', 'error')
             return redirect(url_for('index'))
 
-        # Validación estricta: exactamente 9 dígitos numéricos
         if not re.fullmatch(r'\d{9}', codigo):
             flash('El código de estudiante debe tener exactamente 9 dígitos numéricos.', 'error')
             return redirect(url_for('index'))
@@ -74,28 +93,22 @@ def index():
 
 @app.route('/muro')
 def muro():
-    logros_aleatorios = []
-    tamanos = ['tam-normal', 'tam-ancho', 'tam-alto', 'tam-grande']
-    colores = ['color-1', 'color-2', 'color-3', 'color-4', 'color-5']
-
+    logros = []
     try:
-        conn = get_db_connection()
-        cursor = conn.cursor(cursor_factory=RealDictCursor)
-        cursor.execute("SELECT id, codigo, nombre, logro FROM logros ORDER BY RANDOM() LIMIT 20")
-        registros = cursor.fetchall()
-        cursor.close()
-        conn.close()
-
-        for reg in registros:
-            item = dict(reg)
-            item['clase_tamano'] = random.choice(tamanos)
-            item['clase_color'] = random.choice(colores)
-            logros_aleatorios.append(item)
-
+        logros = obtener_logros_aleatorios(20)
     except Exception as err:
         flash(f'No se pudieron cargar los logros: {err}', 'error')
 
-    return render_template('muro.html', logros=logros_aleatorios)
+    return render_template('muro.html', logros=logros)
+
+@app.route('/api/logros')
+def api_logros():
+    """Endpoint JSON para actualizar el muro cada minuto sin recargar la página."""
+    try:
+        logros = obtener_logros_aleatorios(20)
+        return jsonify({'ok': True, 'logros': logros})
+    except Exception as err:
+        return jsonify({'ok': False, 'error': str(err)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True)
