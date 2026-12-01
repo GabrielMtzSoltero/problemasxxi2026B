@@ -38,22 +38,6 @@
             border-radius: 20px;
             border: 1px solid #333;
         }
-        .acciones {
-            display: flex;
-            gap: 10px;
-        }
-        .btn {
-            padding: 10px 18px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-weight: bold;
-            cursor: pointer;
-            border: none;
-            font-size: 14px;
-        }
-        .btn-volver { background-color: #333; color: white; }
-        .btn-mezclar { background-color: #ff9800; color: #121212; }
-        .btn-mezclar:hover { background-color: #e68900; }
 
         /* Estructura principal: Logo vertical a la izquierda + Muro a la derecha */
         .contenedor-muro {
@@ -66,7 +50,7 @@
 
         /* Espacio dedicado para el logo con proporciones verticales */
         .logo-vertical-box {
-            flex: 0 0 180px; /* Ancho de la columna lateral */
+            flex: 0 0 180px;
             position: sticky;
             top: 20px;
             background-color: #1a1a1a;
@@ -80,7 +64,7 @@
         }
         .logo-vertical-box img {
             width: 100%;
-            max-height: 75vh; /* Permite que luzca alto sin salirse de la pantalla */
+            max-height: 75vh;
             object-fit: contain;
             display: block;
         }
@@ -127,6 +111,7 @@
             box-shadow: 0 4px 15px rgba(0,0,0,0.3);
             transition: transform 0.2s ease;
             overflow: hidden;
+            box-sizing: border-box;
         }
         .banner:hover {
             transform: translateY(-4px);
@@ -150,6 +135,7 @@
         .texto-contenedor {
             flex: 1;
             min-height: 0;
+            width: 100%;
             display: flex;
             align-items: center;
             overflow: hidden;
@@ -161,6 +147,7 @@
             line-height: 1.25;
             font-weight: 600;
             width: 100%;
+            /* Prohíbe cortar palabras a la mitad */
             word-break: normal;
             overflow-wrap: normal;
             hyphens: none;
@@ -218,10 +205,8 @@
     <script>
         const grid = document.getElementById('muro-grid');
         const spanSegundos = document.getElementById('segundos');
-        const btnMezclar = document.getElementById('btn-mezclar');
         let tiempoRestante = 60;
 
-        // 1. Función que ajusta el tamaño de letra sin cortar palabras
         function ajustarTextos() {
             const contenedores = document.querySelectorAll('.texto-contenedor');
 
@@ -229,16 +214,25 @@
                 const texto = contenedor.querySelector('.logro-texto');
                 if (!texto) return;
 
+                const altoDisponible = contenedor.clientHeight;
+                const anchoDisponible = contenedor.clientWidth;
+
+                if (altoDisponible === 0 || anchoDisponible === 0) return;
+
                 let min = 10;
                 let max = 64;
                 let mejorTamano = min;
+
+                // Permitimos medir libremente el desborde real durante el cálculo
+                contenedor.style.overflow = 'visible';
 
                 while (min <= max) {
                     const medio = Math.floor((min + max) / 2);
                     texto.style.fontSize = medio + 'px';
 
-                    const cabeAlto = texto.scrollHeight <= contenedor.clientHeight;
-                    const cabeAncho = texto.scrollWidth <= contenedor.clientWidth;
+                    // Comparamos el tamaño real renderizado del párrafo contra el hueco disponible
+                    const cabeAlto = texto.offsetHeight <= altoDisponible;
+                    const cabeAncho = texto.scrollWidth <= anchoDisponible;
 
                     if (cabeAlto && cabeAncho) {
                         mejorTamano = medio;
@@ -249,17 +243,16 @@
                 }
 
                 texto.style.fontSize = mejorTamano + 'px';
+                contenedor.style.overflow = 'hidden';
             });
         }
 
-        // Escapa caracteres HTML para evitar inyección de código en logros
         function escaparHTML(str) {
             const div = document.createElement('div');
             div.textContent = str;
             return div.innerHTML;
         }
 
-        // 2. Función que consulta /api/logros y reemplaza los banners suavemente
         async function actualizarMuro() {
             grid.classList.add('cargando');
             try {
@@ -279,7 +272,7 @@
                         </div>
                     `).join('');
 
-                    ajustarTextos();
+                    requestAnimationFrame(ajustarTextos);
                 }
             } catch (error) {
                 console.error('Error al actualizar el muro:', error);
@@ -290,7 +283,6 @@
             }
         }
 
-        // 3. Cuenta regresiva cada 1 segundo (60 segundos = 1 minuto)
         setInterval(() => {
             tiempoRestante--;
             if (tiempoRestante <= 0) {
@@ -300,11 +292,8 @@
             }
         }, 1000);
 
-        // Botón manual para mezclar sin esperar el minuto
-        btnMezclar.addEventListener('click', actualizarMuro);
-
-        // Ajuste inicial y al redimensionar pantalla
-        ajustarTextos();
+        // Ejecutar al cargar el DOM, al terminar de cargar imágenes/fuentes y al redimensionar
+        document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(ajustarTextos));
         window.addEventListener('load', ajustarTextos);
         window.addEventListener('resize', ajustarTextos);
     </script>
