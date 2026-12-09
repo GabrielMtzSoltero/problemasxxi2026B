@@ -108,7 +108,7 @@ def index():
 
             # Guardamos la marca en sesión y en una cookie persistente (30 días)
             session['logro_enviado'] = True
-            flash('¡Logro guardado con éxito!', 'exito')
+            flash('¡Asistencia guardada con éxito!', 'exito')
             respuesta = make_response(redirect(url_for('index')))
             respuesta.set_cookie(
                 'logro_enviado',
