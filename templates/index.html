@@ -7,37 +7,19 @@
     <style>
         body {
             font-family: system-ui, -apple-system, sans-serif;
-            max-width: 900px; /* Ampliamos el ancho máximo para dar espacio al logo */
+            max-width: 900px;
             margin: 40px auto;
             padding: 0 20px;
             background-color: #f4f4f9;
             color: #333;
         }
-        .nav {
-            display: flex;
-            justify-content: flex-end;
-            margin-bottom: 20px;
-        }
-        .btn-muro {
-            background-color: #28a745;
-            color: white;
-            text-decoration: none;
-            padding: 10px 16px;
-            border-radius: 6px;
-            font-weight: bold;
-        }
-        .btn-muro:hover { background-color: #218838; }
-
-        /* Contenedor flexible: lado a lado en PC */
         .layout-principal {
             display: flex;
             align-items: center;
             gap: 35px;
         }
-
-        /* Columna del logo */
         .logo-contenedor {
-            flex: 0 0 240px; /* Ancho fijo de 240px en escritorio */
+            flex: 0 0 240px;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -47,10 +29,8 @@
             height: auto;
             border-radius: 12px;
         }
-
-        /* Columna del formulario */
         .card {
-            flex: 1; /* Toma el resto del espacio disponible */
+            flex: 1;
             background: white;
             padding: 25px;
             border-radius: 8px;
@@ -58,8 +38,6 @@
             width: 100%;
             box-sizing: border-box;
         }
-
-        /* En celulares: apilamos el logo arriba y el formulario abajo */
         @media (max-width: 768px) {
             .layout-principal {
                 flex-direction: column;
@@ -67,10 +45,9 @@
             }
             .logo-contenedor {
                 flex: none;
-                max-width: 160px; /* Tamaño más compacto en celular */
+                max-width: 160px;
             }
         }
-
         .form-group { margin-bottom: 15px; }
         label { display: block; font-weight: bold; margin-bottom: 5px; }
         .opcional { font-weight: normal; color: #666; font-size: 0.9em; }
@@ -81,6 +58,11 @@
             border-radius: 4px;
             box-sizing: border-box;
             font-family: inherit;
+        }
+        input:disabled, textarea:disabled {
+            background-color: #e9ecef;
+            color: #6c757d;
+            cursor: not-allowed;
         }
         button {
             background-color: #0056b3;
@@ -99,32 +81,33 @@
             cursor: not-allowed;
             opacity: 0.8;
         }
-        .alerta { padding: 10px; border-radius: 4px; margin-bottom: 15px; }
+        .alerta { padding: 12px; border-radius: 4px; margin-bottom: 15px; }
         .error { background-color: #f8d7da; color: #721c24; }
         .exito { background-color: #d4edda; color: #155724; }
+        .info-bloqueo { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
     </style>
 </head>
 <body>
 
-
-
     <div class="layout-principal">
-        <!-- Sección del Logo (Izquierda en PC, Arriba en celular) -->
         <div class="logo-contenedor">
             <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo Institucional">
         </div>
 
-        <!-- Sección del Formulario -->
         <div class="card">
             <h2>Registrar Nuevo Logro</h2>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     {% for category, message in messages %}
-                        <div class="alerta {{ category }}">{{ message }}</div>
+                        <div class="alerta {{ category }}" data-categoria="{{ category }}">{{ message }}</div>
                     {% endfor %}
                 {% endif %}
             {% endwith %}
+
+            <div id="aviso-dispositivo" class="alerta info-bloqueo" style="display: {{ 'block' if ya_participo else 'none' }};">
+                Ya has enviado un logro desde este dispositivo. ¡Gracias por participar!
+            </div>
 
             <form id="form-logro" method="POST" action="/">
                 <div class="form-group">
@@ -139,20 +122,34 @@
                         maxlength="9" 
                         title="Ingresa exactamente 9 números (ej. 218493021)" 
                         placeholder="Ej. 218493021" 
+                        {% if ya_participo %}disabled{% endif %}
                         required>
                 </div>
 
                 <div class="form-group">
                     <label for="nombre">Nombre <span class="opcional">(Opcional)</span></label>
-                    <input type="text" id="nombre" name="nombre" placeholder="Ej. Ana López">
+                    <input 
+                        type="text" 
+                        id="nombre" 
+                        name="nombre" 
+                        placeholder="Ej. Ana López"
+                        {% if ya_participo %}disabled{% endif %}>
                 </div>
 
                 <div class="form-group">
                     <label for="logro">Tu Logro *</label>
-                    <textarea id="logro" name="logro" rows="4" placeholder="Escribe aquí tu logro..." required></textarea>
+                    <textarea 
+                        id="logro" 
+                        name="logro" 
+                        rows="4" 
+                        placeholder="Escribe aquí tu logro..." 
+                        {% if ya_participo %}disabled{% endif %}
+                        required></textarea>
                 </div>
 
-                <button type="submit" id="btn-guardar">Guardar Logro</button>
+                <button type="submit" id="btn-guardar" {% if ya_participo %}disabled{% endif %}>
+                    {{ 'Logro ya registrado' if ya_participo else 'Guardar Logro' }}
+                </button>
             </form>
         </div>
     </div>
@@ -161,13 +158,36 @@
         const form = document.getElementById('form-logro');
         const btnGuardar = document.getElementById('btn-guardar');
         const inputCodigo = document.getElementById('codigo');
+        const inputNombre = document.getElementById('nombre');
+        const inputLogro = document.getElementById('logro');
+        const avisoDispositivo = document.getElementById('aviso-dispositivo');
+        const LLAVE_STORAGE = 'logro_registrado_dispositivo_v1';
+
+        function bloquearFormularioCompleto() {
+            inputCodigo.disabled = true;
+            inputNombre.disabled = true;
+            inputLogro.disabled = true;
+            btnGuardar.disabled = true;
+            btnGuardar.textContent = 'Logro ya registrado';
+            avisoDispositivo.style.display = 'block';
+        }
+
+        // Si el servidor devolvió mensaje de éxito, guardamos la marca en localStorage
+        if (document.querySelector('.alerta.exito')) {
+            localStorage.setItem(LLAVE_STORAGE, '1');
+        }
+
+        // Si ya existe la marca en localStorage o desde el servidor, bloqueamos todo
+        if (localStorage.getItem(LLAVE_STORAGE) === '1' || {{ 'true' if ya_participo else 'false' }}) {
+            bloquearFormularioCompleto();
+        }
 
         inputCodigo.addEventListener('input', function() {
             this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9);
         });
 
         form.addEventListener('submit', function(e) {
-            if (btnGuardar.disabled) {
+            if (btnGuardar.disabled || localStorage.getItem(LLAVE_STORAGE) === '1') {
                 e.preventDefault();
                 return;
             }
@@ -176,8 +196,12 @@
         });
 
         window.addEventListener('pageshow', function() {
-            btnGuardar.disabled = false;
-            btnGuardar.textContent = 'Guardar Logro';
+            if (localStorage.getItem(LLAVE_STORAGE) === '1' || {{ 'true' if ya_participo else 'false' }}) {
+                bloquearFormularioCompleto();
+            } else {
+                btnGuardar.disabled = false;
+                btnGuardar.textContent = 'Guardar Logro';
+            }
         });
     </script>
 

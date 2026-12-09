@@ -3,7 +3,7 @@ import re
 import random
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, make_response, session
 from filtro import contiene_groserias
 
 app = Flask(__name__)
@@ -60,7 +60,15 @@ def obtener_logros_aleatorios(limite=20):
 
 @app.route('/', methods=['GET', 'POST'])
 def index():
+    # Verificamos si este dispositivo ya tiene la cookie o sesión de registro
+    dispositivo_registrado = request.cookies.get('logro_enviado') == '1' or session.get('logro_enviado') is True
+
     if request.method == 'POST':
+        # 1. Bloqueo por dispositivo (Cookie / Sesión)
+        if dispositivo_registrado:
+            flash('Ya se registró un logro desde este dispositivo. Solo se permite un envío por dispositivo.', 'error')
+            return redirect(url_for('index'))
+
         codigo = request.form.get('codigo', '').strip()
         nombre = request.form.get('nombre', '').strip()
         logro = request.form.get('logro', '').strip()
@@ -83,18 +91,39 @@ def index():
         try:
             conn = get_db_connection()
             cursor = conn.cursor()
+
+            # 2. Bloqueo por código de estudiante en la base de datos
+            cursor.execute("SELECT id FROM logros WHERE codigo = %s LIMIT 1", (codigo,))
+            if cursor.fetchone():
+                cursor.close()
+                conn.close()
+                flash('Este código de estudiante ya registró un logro anteriormente.', 'error')
+                return redirect(url_for('index'))
+
             sql = "INSERT INTO logros (codigo, nombre, logro) VALUES (%s, %s, %s)"
             cursor.execute(sql, (codigo, nombre, logro))
             conn.commit()
             cursor.close()
             conn.close()
+
+            # Guardamos la marca en sesión y en una cookie persistente (30 días)
+            session['logro_enviado'] = True
             flash('¡Logro guardado con éxito!', 'exito')
+            respuesta = make_response(redirect(url_for('index')))
+            respuesta.set_cookie(
+                'logro_enviado',
+                '1',
+                max_age=60 * 60 * 24 * 30,  # 30 días
+                httponly=True,
+                samesite='Lax'
+            )
+            return respuesta
+
         except Exception as err:
             flash(f'Error de base de datos: {err}', 'error')
+            return redirect(url_for('index'))
 
-        return redirect(url_for('index'))
-
-    return render_template('index.html')
+    return render_template('index.html', ya_participo=dispositivo_registrado)
 
 @app.route('/muro')
 def muro():
